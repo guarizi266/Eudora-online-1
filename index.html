@@ -1,72 +1,269 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Eudora Online — Protótipo jogável</title>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Eudora Online — Protótipo 3D</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101923;color:#f2f7fb;font:14px system-ui;touch-action:none}#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}#top{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;padding:12px 14px;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 1px 3px #000}#brand{font-weight:800;font-size:18px}#sub{font-size:11px;color:#c7d9e4}#hint{font-size:11px;background:#102331bb;padding:7px 10px;border:1px solid #52718488;border-radius:10px}#joystick{position:fixed;left:22px;bottom:calc(25px + env(safe-area-inset-bottom,0));width:126px;height:126px;border-radius:50%;background:#16364b88;border:2px solid #c8e5f366;touch-action:none}#stick{position:absolute;width:52px;height:52px;left:35px;top:35px;border-radius:50%;background:#b9e5f4cc;border:2px solid #fff;box-shadow:0 3px 12px #0008}#actions{position:fixed;right:18px;bottom:calc(28px + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:10px}button{border:1px solid #d5f1ff88;border-radius:50%;width:62px;height:62px;background:#17435ccc;color:white;font-weight:700;touch-action:none}button:active{background:#2e779b}#status{position:fixed;left:50%;top:58px;transform:translateX(-50%);background:#07121dcc;border:1px solid #ffffff22;padding:6px 10px;border-radius:8px;font-size:11px;white-space:nowrap}#help{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;color:#d8e7efaa;white-space:nowrap;pointer-events:none}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bc8df;color:#f2f7fb;font:14px system-ui;touch-action:none}
+#game{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#top{position:fixed;top:env(safe-area-inset-top,0);left:0;right:0;padding:12px 14px;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start;text-shadow:0 1px 3px #000}
+#brand{font-weight:800;font-size:18px}
+#sub{font-size:11px;color:#18394b}
+#hint{font-size:11px;background:#102331bb;padding:7px 10px;border:1px solid #52718488;border-radius:10px}
+#joystick{position:fixed;left:22px;bottom:calc(25px + env(safe-area-inset-bottom,0));width:126px;height:126px;border-radius:50%;background:#16364b88;border:2px solid #c8e5f366;touch-action:none}
+#stick{position:absolute;width:52px;height:52px;left:35px;top:35px;border-radius:50%;background:#b9e5f4cc;border:2px solid #fff;box-shadow:0 3px 12px #0008}
+#actions{position:fixed;right:18px;bottom:calc(28px + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:10px}
+button{border:1px solid #d5f1ff88;border-radius:50%;width:62px;height:62px;background:#17435ccc;color:white;font-weight:700;touch-action:none}
+button:active{background:#2e779b}
+#status{position:fixed;left:50%;top:62px;transform:translateX(-50%);background:#07121dcc;border:1px solid #ffffff33;padding:7px 11px;border-radius:8px;font-size:11px;white-space:nowrap;max-width:92vw}
+#help{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;color:#16394c;white-space:nowrap;pointer-events:none}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script></head>
-<body><div id="game"></div><div id="top"><div><div id="brand">EUDORA ONLINE</div><div id="sub">Protótipo MMORPG 3D • Mundo de testes</div></div><div id="hint">ALPHA • TESTE DE MOVIMENTO</div></div><div id="status">Explore o terreno com o joystick</div><div id="joystick"><div id="stick"></div></div><div id="actions"><button id="run">CORRER</button><button id="home">CENTRAR</button></div><div id="help">Joystick: mover • Arraste a tela: girar câmera</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="top"><div><div id="brand">EUDORA ONLINE</div><div id="sub">Protótipo MMORPG 3D • Mundo de testes</div></div><div id="hint">ALPHA • TESTE DE MOVIMENTO</div></div>
+<div id="status">Inicializando mundo 3D...</div>
+<div id="joystick"><div id="stick"></div></div>
+<div id="actions"><button id="run">CORRER</button><button id="home">CENTRAR</button></div>
+<div id="help">Joystick: mover • Arraste a tela: girar câmera</div>
 <script type="module">
 import * as THREE from 'three';
 import { FBXLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/FBXLoader.js';
-const root=document.querySelector('#game'),status=document.querySelector('#status'),joy=document.querySelector('#joystick'),stick=document.querySelector('#stick');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8df);scene.fog=new THREE.Fog(0x9bc8df,24,65);
+
+const root=document.querySelector('#game');
+const status=document.querySelector('#status');
+const joy=document.querySelector('#joystick');
+const stick=document.querySelector('#stick');
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bc8df);
+scene.fog=new THREE.Fog(0x9bc8df,28,70);
+
 const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,120);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xeaf7ff,0x607b8d,2.1));const sun=new THREE.DirectionalLight(0xfff5df,2.2);sun.position.set(-8,16,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-18;sun.shadow.camera.right=18;sun.shadow.camera.top=18;sun.shadow.camera.bottom=-18;scene.add(sun);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(15,15),new THREE.MeshStandardMaterial({color:0x8bd1f5,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
-const grid=new THREE.GridHelper(15,15,0x31566d,0x527f98);grid.position.y=.012;scene.add(grid);
-const border=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(15,.035,15)),new THREE.LineBasicMaterial({color:0x28536b}));border.position.y=.02;scene.add(border);
-const player=new THREE.Group();scene.add(player);
-let mixer=null, mixamoAction=null, mixamoRoot=null, skeletonHelper=null, mixamoReady=false;
-const jointMeshes=[];
-const jointMaterial=new THREE.MeshStandardMaterial({color:0xe8cda8,roughness:.65});
-const loader=new FBXLoader();
-status.textContent='Carregando esqueleto Mixamo...';
-loader.load('./assets/Fast%20Run%20(1).fbx', object=>{
-  mixamoRoot=object;
-  object.traverse(o=>{ if(o.isMesh){o.visible=false;} });
-  object.updateMatrixWorld(true);
-  const bounds=new THREE.Box3();
-  const bonePoint=new THREE.Vector3();
-  object.traverse(o=>{if(o.isBone){o.getWorldPosition(bonePoint);bounds.expandByPoint(bonePoint);}});
-  const size=bounds.getSize(new THREE.Vector3());
-  const center=bounds.getCenter(new THREE.Vector3());
-  const targetHeight=1.9;
-  const scale=targetHeight/(size.y||190);
-  object.scale.setScalar(scale);
-  object.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
-  player.add(object);
-  skeletonHelper=new THREE.SkeletonHelper(object);
-  skeletonHelper.material=new THREE.LineBasicMaterial({color:0x263d4d,linewidth:2});
-  skeletonHelper.material.depthTest=true;
-  scene.add(skeletonHelper);
-  const bones=[];
-  object.traverse(o=>{if(o.isBone) bones.push(o);});
-  for(const bone of bones){
-    const dot=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),jointMaterial);
-    dot.castShadow=true;scene.add(dot);jointMeshes.push({bone,dot});
-  }
-  if(object.animations && object.animations.length){
-    mixer=new THREE.AnimationMixer(object);
-    mixamoAction=mixer.clipAction(object.animations[0]);
-    mixamoAction.setLoop(THREE.LoopRepeat,Infinity);
-    mixamoAction.play();
-    mixamoAction.paused=true;
-  }
-  mixamoReady=true;
-  status.textContent='Animação Mixamo carregada • use o joystick';
-},undefined,error=>{
-  console.error('Falha ao carregar FBX Mixamo:',error);
-  status.textContent='Não foi possível carregar o FBX. Verifique a pasta assets.';
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xeaf7ff,0x607b8d,2.0));
+const sun=new THREE.DirectionalLight(0xfff5df,2.0);
+sun.position.set(-8,16,9);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+scene.add(sun);
+
+// Terreno plano azul claro: 15 x 15 metros, com linhas a cada 1 metro.
+const ground=new THREE.Mesh(
+  new THREE.PlaneGeometry(15,15),
+  new THREE.MeshStandardMaterial({color:0x8bd1f5,roughness:1})
+);
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const grid=new THREE.GridHelper(15,15,0x31566d,0x527f98);
+grid.position.y=.015;
+scene.add(grid);
+
+const border=new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(15,.035,15)),
+  new THREE.LineBasicMaterial({color:0x28536b})
+);
+border.position.y=.02;
+scene.add(border);
+
+const player=new THREE.Group();
+scene.add(player);
+
+let mixer=null;
+let runAction=null;
+let skeletonHelper=null;
+const joints=[];
+let moveX=0,moveY=0,running=false,joyId=null;
+let lookId=null,lastX=0,lastY=0;
+let camYaw=0,camPitch=.32,camDist=7;
+const clock=new THREE.Clock();
+
+function updateCamera(){
+  const target=new THREE.Vector3(player.position.x,.95,player.position.z);
+  const horizontal=Math.cos(camPitch)*camDist;
+  camera.position.set(
+    target.x+Math.sin(camYaw)*horizontal,
+    target.y+Math.sin(camPitch)*camDist,
+    target.z+Math.cos(camYaw)*horizontal
+  );
+  camera.lookAt(target);
+}
+
+function updateStatus(message){status.textContent=message;}
+
+function loadCharacter(){
+  updateStatus('Carregando esqueleto Mixamo...');
+  const loader=new FBXLoader();
+  loader.load(
+    './assets/Fast%20Run%20(1).fbx',
+    object=>{
+      object.traverse(child=>{
+        if(child.isMesh) child.visible=false;
+      });
+
+      object.updateMatrixWorld(true);
+      const bounds=new THREE.Box3();
+      const point=new THREE.Vector3();
+      object.traverse(child=>{
+        if(child.isBone){
+          child.getWorldPosition(point);
+          bounds.expandByPoint(point);
+        }
+      });
+
+      const size=bounds.getSize(new THREE.Vector3());
+      const center=bounds.getCenter(new THREE.Vector3());
+      if(!Number.isFinite(size.y)||size.y<0.001){
+        updateStatus('O FBX abriu, mas não foi possível medir o esqueleto.');
+        return;
+      }
+
+      const scale=1.85/size.y;
+      object.scale.setScalar(scale);
+      object.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+      player.add(object);
+
+      // Exibe a hierarquia óssea real do FBX, sem substituir por animação procedural.
+      skeletonHelper=new THREE.SkeletonHelper(object);
+      skeletonHelper.material=new THREE.LineBasicMaterial({color:0x203746});
+      scene.add(skeletonHelper);
+
+      const boneMaterial=new THREE.MeshStandardMaterial({color:0xf0d6b5,roughness:.7});
+      const boneGeometry=new THREE.SphereGeometry(.038,8,6);
+      object.traverse(child=>{
+        if(child.isBone){
+          const marker=new THREE.Mesh(boneGeometry,boneMaterial);
+          marker.castShadow=true;
+          scene.add(marker);
+          joints.push({bone:child,marker});
+        }
+      });
+
+      if(object.animations&&object.animations.length){
+        mixer=new THREE.AnimationMixer(object);
+        runAction=mixer.clipAction(object.animations[0]);
+        runAction.setLoop(THREE.LoopRepeat,Infinity);
+        runAction.play();
+        runAction.time=0;
+        runAction.paused=true;
+        mixer.update(0);
+      }
+
+      object.updateMatrixWorld(true);
+      if(skeletonHelper) skeletonHelper.update();
+      for(const item of joints) item.bone.getWorldPosition(item.marker.position);
+      updateStatus('Esqueleto Mixamo carregado • use o joystick');
+    },
+    undefined,
+    error=>{
+      console.error('Erro ao carregar o FBX:',error);
+      updateStatus('Falha ao carregar o FBX da pasta assets.');
+    }
+  );
+}
+
+function resize(){
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+}
+addEventListener('resize',resize);
+
+function joyMove(e){
+  if(e.pointerId!==joyId)return;
+  const rect=joy.getBoundingClientRect();
+  const dx=e.clientX-(rect.left+rect.width/2);
+  const dy=e.clientY-(rect.top+rect.height/2);
+  const max=42,len=Math.hypot(dx,dy),factor=Math.min(1,max/(len||1));
+  const x=dx*factor,y=dy*factor;
+  moveX=x/max;
+  moveY=y/max;
+  stick.style.transform='translate('+x+'px,'+y+'px)';
+}
+joy.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  joyId=e.pointerId;
+  joy.setPointerCapture(joyId);
+  joyMove(e);
 });
-function updateCamera(){const target=player.position.clone().add(p(0,1.1,0));const horiz=Math.cos(camPitch)*camDist;camera.position.set(target.x+Math.sin(camYaw)*horiz,target.y+Math.sin(camPitch)*camDist,target.z+Math.cos(camYaw)*horiz);camera.lookAt(target)}
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);updateCamera();
-function joyStart(e){e.preventDefault();joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e)}function joyMove(e){if(e.pointerId!==joyId)return;const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=42,len=Math.hypot(dx,dy),k=Math.min(1,max/(len||1));moveX=dx*k/max;moveY=dy*k/max;stick.style.transform='translate('+dx*k+'px,'+dy*k+'px)'}function joyEnd(e){if(e.pointerId!==joyId)return;joyId=null;moveX=moveY=0;stick.style.transform='translate(0,0)'}joy.addEventListener('pointerdown',joyStart);joy.addEventListener('pointermove',joyMove);joy.addEventListener('pointerup',joyEnd);joy.addEventListener('pointercancel',joyEnd);
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<155&&e.clientY>innerHeight-190)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;camYaw-=(e.clientX-lastX)*.006;camPitch=Math.max(.12,Math.min(.85,camPitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;updateCamera()});function endLook(e){if(e.pointerId===lookId)lookId=null}renderer.domElement.addEventListener('pointerup',endLook);renderer.domElement.addEventListener('pointercancel',endLook);
-document.querySelector('#run').addEventListener('pointerdown',e=>{e.preventDefault();running=true});for(const ev of ['pointerup','pointercancel','pointerleave'])document.querySelector('#run').addEventListener(ev,()=>running=false);
-document.querySelector('#home').onclick=()=>{camYaw=0;camPitch=.32;camDist=6;updateCamera()};
-let prev=0;function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;const moving=Math.hypot(moveX,moveY)>.12;if(moving){const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw)),right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));const dir=forward.multiplyScalar(-moveY).add(right.multiplyScalar(moveX)).normalize();const speed=running?3.4:1.7;player.position.addScaledVector(dir,speed*dt);player.rotation.y=Math.atan2(dir.x,dir.z)}player.position.x=THREE.MathUtils.clamp(player.position.x,-7,7);player.position.z=THREE.MathUtils.clamp(player.position.z,-7,7);if(mixer && mixamoAction){mixamoAction.paused=!moving;if(!moving)mixamoAction.time=0;mixer.update(dt);}
-if(skeletonHelper) skeletonHelper.update();
-for(const item of jointMeshes){item.bone.getWorldPosition(item.dot.position);}
-updateCamera();renderer.render(scene,camera);if(t-prev>1){status.textContent=moving?(running?'Correndo pelo terreno':'Caminhando pelo terreno'):'Personagem parado • use o joystick';prev=t}}frame();
-</script></body></html>
+joy.addEventListener('pointermove',joyMove);
+function joyEnd(e){
+  if(e.pointerId!==joyId)return;
+  joyId=null;moveX=0;moveY=0;
+  stick.style.transform='translate(0,0)';
+}
+joy.addEventListener('pointerup',joyEnd);
+joy.addEventListener('pointercancel',joyEnd);
+
+renderer.domElement.addEventListener('pointerdown',e=>{
+  lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;
+  renderer.domElement.setPointerCapture(lookId);
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+  if(e.pointerId!==lookId)return;
+  camYaw-=(e.clientX-lastX)*.006;
+  camPitch=THREE.MathUtils.clamp(camPitch+(e.clientY-lastY)*.004,.12,.85);
+  lastX=e.clientX;lastY=e.clientY;
+});
+function endLook(e){if(e.pointerId===lookId)lookId=null;}
+renderer.domElement.addEventListener('pointerup',endLook);
+renderer.domElement.addEventListener('pointercancel',endLook);
+
+const runButton=document.querySelector('#run');
+runButton.addEventListener('pointerdown',e=>{e.preventDefault();running=true;});
+for(const eventName of ['pointerup','pointercancel','pointerleave'])
+  runButton.addEventListener(eventName,()=>running=false);
+
+document.querySelector('#home').addEventListener('click',()=>{
+  camYaw=0;camPitch=.32;camDist=7;
+  updateCamera();
+});
+
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.04);
+  const moving=Math.hypot(moveX,moveY)>.12;
+
+  if(moving){
+    const forward=new THREE.Vector3(-Math.sin(camYaw),0,-Math.cos(camYaw));
+    const right=new THREE.Vector3(Math.cos(camYaw),0,-Math.sin(camYaw));
+    const direction=forward.multiplyScalar(-moveY).add(right.multiplyScalar(moveX)).normalize();
+    const speed=running?3.4:1.7;
+    player.position.addScaledVector(direction,speed*dt);
+    player.rotation.y=Math.atan2(direction.x,direction.z);
+  }
+
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-7,7);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-7,7);
+
+  if(mixer&&runAction){
+    runAction.paused=!moving;
+    if(!moving)runAction.time=0;
+    mixer.update(dt);
+  }
+
+  if(skeletonHelper)skeletonHelper.update();
+  for(const item of joints)item.bone.getWorldPosition(item.marker.position);
+
+  updateCamera();
+  renderer.render(scene,camera);
+}
+updateCamera();
+loadCharacter();
+frame();
+</script>
+</body>
+</html>
