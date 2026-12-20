@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Eudora Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101923;color:#eef6fb;font:14px system-ui}header{padding:12px 15px;background:#172431}h1{font-size:18px;margin:0 0 4px}p{margin:0;color:#b6c8d4;font-size:12px}#stage{height:calc(100dvh - 142px);min-height:280px;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}#ui{padding:10px 14px;background:#172431;display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,label{background:#294256;color:white;border:1px solid #54758a;border-radius:8px;padding:9px 12px;font-weight:600}input{max-width:145px}#status{position:absolute;top:10px;left:10px;background:#07111dcc;padding:7px 10px;border-radius:8px;font-size:12px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script></head>
+<body><header><h1>Eudora Online</h1><p>Protótipo 3D • terreno 15 × 15 m • grade de 1 metro</p></header>
+<div id="stage"><div id="status">Terreno 3D carregado. Selecione o FBX para testar a corrida.</div></div>
+<div id="ui"><label>Carregar animação FBX <input id="fbx" type="file" accept=".fbx"></label><button id="play" disabled>Pausar</button><button id="reset" disabled>Reiniciar</button><label>Velocidade <input id="speed" type="range" min=".25" max="1.5" step=".05" value="1"></label></div>
+<script type="module">
+import * as THREE from 'three';
+import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+const stage=document.querySelector('#stage'),status=document.querySelector('#status'),file=document.querySelector('#fbx'),play=document.querySelector('#play'),reset=document.querySelector('#reset'),speed=document.querySelector('#speed');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x101923);
+const camera=new THREE.PerspectiveCamera(45,1,.1,100);camera.position.set(12,10,16);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;stage.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x526477,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(5,10,7);scene.add(light);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(15,15),new THREE.MeshStandardMaterial({color:0x8bd1f5,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.025;scene.add(ground);
+const grid=new THREE.GridHelper(15,15,0x31566d,0x547f96);grid.position.y=.005;scene.add(grid);
+const axes=new THREE.AxesHelper(1);axes.position.set(-7.4,.02,-7.4);scene.add(axes);
+let model=null,mixer=null,action=null,parts=[],playing=true,drag=null,angle=.65,zoom=1;
+const rig=new THREE.Group();scene.add(rig);
+const links=[['Hips','Spine'],['Spine','Spine1'],['Spine1','Spine2'],['Spine2','Neck'],['Neck','Head'],['Spine2','LeftShoulder'],['LeftShoulder','LeftArm'],['LeftArm','LeftForeArm'],['LeftForeArm','LeftHand'],['Spine2','RightShoulder'],['RightShoulder','RightArm'],['RightArm','RightForeArm'],['RightForeArm','RightHand'],['Hips','LeftUpLeg'],['LeftUpLeg','LeftLeg'],['LeftLeg','LeftFoot'],['LeftFoot','LeftToeBase'],['Hips','RightUpLeg'],['RightUpLeg','RightLeg'],['RightLeg','RightFoot'],['RightFoot','RightToeBase']];
+const names=[...new Set(links.flat())],boneMat=new THREE.MeshStandardMaterial({color:0xeaf4fa}),jointMat=new THREE.MeshStandardMaterial({color:0x225b79});
+const v=()=>new THREE.Vector3();
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(stage);resize();
+function cameraUpdate(){const d=19/zoom;camera.position.set(Math.sin(angle)*d,Math.max(5,d*.55),Math.cos(angle)*d);camera.lookAt(0,0,0)}cameraUpdate();
+renderer.domElement.addEventListener('pointerdown',e=>drag={x:e.clientX,y:e.clientY});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;angle-=(e.clientX-drag.x)*.008;drag={x:e.clientX,y:e.clientY};cameraUpdate()});window.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(.5,Math.min(2,zoom*(e.deltaY>0?.92:1.08)));cameraUpdate()},{passive:true});
+function clearRig(){for(const p of parts){rig.remove(p);p.geometry.dispose()}parts=[]}
+function bone(n){return model.getObjectByName('mixamorig:'+n)||model.getObjectByName(n)}
+function rebuild(){clearRig();const map={};for(const n of names){map[n]=bone(n);if(!map[n])throw Error('O osso '+n+' não foi encontrado no FBX');const m=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),jointMat);rig.add(m);parts.push(m);m.userData.joint=n}
+for(const [a,b] of links){const m=new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,1,8),boneMat);rig.add(m);parts.push(m);m.userData.link=[a,b]}updateRig(map);return map}
+let boneMap={};
+function updateRig(map=boneMap){if(!model)return;model.updateMatrixWorld(true);const pts={};for(const n of names){const p=v();map[n].getWorldPosition(p);pts[n]=p}
+for(const m of parts){if(m.userData.joint)m.position.copy(pts[m.userData.joint]);else if(m.userData.link){const [a,b]=m.userData.link,d=v().subVectors(pts[b],pts[a]);m.position.copy(pts[a]).add(pts[b]).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());m.scale.y=d.length()}}}
+file.addEventListener('change',async()=>{const f=file.files[0];if(!f)return;status.textContent='Lendo arquivo FBX…';try{if(model)rig.remove(model);if(mixer)mixer.stopAllAction();clearRig();const url=URL.createObjectURL(f);model=await new FBXLoader().loadAsync(url);URL.revokeObjectURL(url);model.traverse(o=>{if(o.isMesh)o.visible=false});const box=new THREE.Box3().setFromObject(model),size=box.getSize(v());model.scale.multiplyScalar(3.2/Math.max(size.y,.001));model.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(model);model.position.y-=b.min.y;rig.add(model);boneMap=rebuild();if(!model.animations.length)throw Error('Nenhuma animação encontrada no FBX');mixer=new THREE.AnimationMixer(model);action=mixer.clipAction(model.animations[0]);action.play();playing=true;play.disabled=reset.disabled=false;play.textContent='Pausar';status.textContent='Animação carregada: '+model.animations[0].duration.toFixed(2)+' segundos';}catch(e){console.error(e);status.textContent='Erro: '+e.message}});
+play.onclick=()=>{if(!action)return;playing=!playing;action.paused=!playing;play.textContent=playing?'Pausar':'Continuar'};
+reset.onclick=()=>{if(!action)return;action.reset().play();action.paused=!playing};
+speed.oninput=()=>{if(action)action.timeScale=Number(speed.value)};
+const clock=new THREE.Clock();function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);if(mixer&&playing){mixer.update(dt);updateRig()}renderer.render(scene,camera)}loop();
+</script></body></html>
