@@ -275,7 +275,7 @@ function drawCharacterArt(){
   const handL=P.leftHand||mid('leftForeArm','leftArm',1.25),handR=P.rightHand||mid('rightForeArm','rightArm',1.25);
   const kneeL=P.leftLeg,kneeR=P.rightLeg,ankleL=P.leftFoot,ankleR=P.rightFoot;
   const hipL=P.leftUpLeg,hipR=P.rightUpLeg;
-  const width=Math.max(9,Math.abs((shoulderL?.x||chest.x)-(shoulderR?.x||chest.x))*.72);
+  const width=Math.max(18,Math.hypot((shoulderL?.x||chest.x)-(shoulderR?.x||chest.x),(shoulderL?.y||chest.y)-(shoulderR?.y||chest.y))*.72);
   const torsoTop=neck||chest, torsoBottom=hips;
   const front=chest.z<=hips.z;
   // Profundidade: membros mais afastados são pintados primeiro.
