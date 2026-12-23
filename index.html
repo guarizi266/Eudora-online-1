@@ -16,6 +16,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 #joystick{position:fixed;left:22px;bottom:calc(25px + env(safe-area-inset-bottom,0));width:126px;height:126px;border-radius:50%;background:#16364b88;border:2px solid #c8e5f366;touch-action:none}
 #stick{position:absolute;width:52px;height:52px;left:35px;top:35px;border-radius:50%;background:#b9e5f4cc;border:2px solid #fff;box-shadow:0 3px 12px #0008}
 #actions{position:fixed;right:18px;bottom:calc(28px + env(safe-area-inset-bottom,0));display:flex;flex-direction:column;gap:10px}
+#artCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#artToggle{width:116px;height:42px;border-radius:12px;font-size:11px;letter-spacing:.2px;background:#172a45eF;box-shadow:0 3px 12px #0005}
 button{border:1px solid #d5f1ff88;border-radius:50%;width:62px;height:62px;background:#17435ccc;color:white;font-weight:700;touch-action:none}
 button:active{background:#2e779b}
 #status{position:fixed;left:50%;top:62px;transform:translateX(-50%);background:#07121dcc;border:1px solid #ffffff33;padding:7px 11px;border-radius:8px;font-size:11px;white-space:nowrap;max-width:92vw}
@@ -28,7 +30,8 @@ button:active{background:#2e779b}
 <div id="top"><div><div id="brand">EUDORA ONLINE</div><div id="sub">Protótipo MMORPG 3D • Mundo de testes</div></div><div id="hint">ALPHA • TESTE DE MOVIMENTO</div></div>
 <div id="status">Inicializando mundo 3D...</div>
 <div id="joystick"><div id="stick"></div></div>
-<div id="actions"><button id="run">CORRER</button><button id="home">CENTRAR</button></div>
+<div id="actions"><button id="artToggle" type="button">VER ESQUELETO</button><button id="run" type="button">CORRER</button><button id="home" type="button">CENTRAR</button></div>
+<canvas id="artCanvas" aria-hidden="true"></canvas>
 <div id="help">Joystick: mover • Arraste a tela: girar câmera</div>
 <script type="module">
 import * as THREE from 'three';
@@ -90,6 +93,11 @@ let moveX=0,moveY=0,running=false,joyId=null;
 let lookId=null,lastX=0,lastY=0;
 let camYaw=0,camPitch=.32,camDist=7;
 const clock=new THREE.Clock();
+const artCanvas=document.querySelector('#artCanvas');
+const artCtx=artCanvas.getContext('2d');
+let artMode=true;
+let boneMap={};
+const artV=new THREE.Vector3();
 
 function updateCamera(){
   const target=new THREE.Vector3(player.position.x,.95,player.position.z);
@@ -163,9 +171,11 @@ function loadCharacter(){
       }
 
       object.updateMatrixWorld(true);
+      boneMap=buildBoneMap(object);
       if(skeletonHelper) skeletonHelper.update();
       for(const item of joints) item.bone.getWorldPosition(item.marker.position);
-      updateStatus('Esqueleto Mixamo carregado • use o joystick');
+      setCharacterDisplay();
+      updateStatus('Personagem procedural 2D carregado • alterne para comparar');
     },
     undefined,
     error=>{
@@ -175,7 +185,154 @@ function loadCharacter(){
   );
 }
 
+
+function normalizeBoneName(name){return String(name||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function buildBoneMap(object){
+  const all=[];
+  object.traverse(node=>{if(node.isBone)all.push({node,name:normalizeBoneName(node.name)});});
+  const aliases={
+    hips:['mixamorig:hips','hips'],
+    spine:['mixamorig:spine','spine'],
+    chest:['mixamorig:spine2','spine2','chest'],
+    neck:['mixamorig:neck','neck'],
+    head:['mixamorig:head','head'],
+    leftShoulder:['mixamorig:leftshoulder','leftshoulder'],
+    leftArm:['mixamorig:leftarm','leftupperarm','leftarm'],
+    leftForeArm:['mixamorig:leftforearm','leftforearm','leftlowerarm'],
+    leftHand:['mixamorig:lefthand','lefthand'],
+    rightShoulder:['mixamorig:rightshoulder','rightshoulder'],
+    rightArm:['mixamorig:rightarm','rightupperarm','rightarm'],
+    rightForeArm:['mixamorig:rightforearm','rightforearm','rightlowerarm'],
+    rightHand:['mixamorig:righthand','righthand'],
+    leftUpLeg:['mixamorig:leftupleg','leftupleg','leftthigh'],
+    leftLeg:['mixamorig:leftleg','leftleg','leftcalf'],
+    leftFoot:['mixamorig:leftfoot','leftfoot'],
+    rightUpLeg:['mixamorig:rightupleg','rightupleg','rightthigh'],
+    rightLeg:['mixamorig:rightleg','rightleg','rightcalf'],
+    rightFoot:['mixamorig:rightfoot','rightfoot']
+  };
+  const result={};
+  for(const [key,names] of Object.entries(aliases)){
+    const found=all.find(item=>names.some(alias=>item.name===normalizeBoneName(alias)||item.name.endsWith(normalizeBoneName(alias))));
+    if(found)result[key]=found.node;
+  }
+  return result;
+}
+function setCharacterDisplay(){
+  const skeletonOn=!artMode;
+  if(skeletonHelper)skeletonHelper.visible=skeletonOn;
+  for(const item of joints)item.marker.visible=skeletonOn;
+  artCanvas.style.display=artMode?'block':'none';
+  document.querySelector('#artToggle').textContent=artMode?'VER ESQUELETO':'VER ARTE 2D';
+}
+document.querySelector('#artToggle').addEventListener('click',()=>{
+  artMode=!artMode;setCharacterDisplay();
+  updateStatus(artMode?'Arte 2D procedural • pose sincronizada ao FBX':'Esqueleto 3D Mixamo • animação original');
+});
+function projectedBone(key){
+  const bone=boneMap[key];if(!bone)return null;
+  bone.getWorldPosition(artV);
+  const p=artV.clone().project(camera);
+  return {x:(p.x*.5+.5)*innerWidth,y:(-.5*p.y+.5)*innerHeight,z:p.z};
+}
+function mixPoint(a,b,t){return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t};}
+function pathShape(points,fill,stroke='#342638',line=3){
+  if(!points||points.length<3)return;
+  artCtx.beginPath();artCtx.moveTo(points[0].x,points[0].y);
+  for(let i=1;i<points.length;i++)artCtx.lineTo(points[i].x,points[i].y);
+  artCtx.closePath();artCtx.fillStyle=fill;artCtx.fill();
+  artCtx.strokeStyle=stroke;artCtx.lineWidth=line;artCtx.lineJoin='round';artCtx.lineCap='round';artCtx.stroke();
+}
+function capsule(a,b,width,colors={base:'#f0e8e7',shadow:'#b8a4ad',light:'#fff8f1'},outline='#392a38'){
+  if(!a||!b)return;
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+  const nx=-dy/len,ny=dx/len,r=width/2;
+  const p=[{x:a.x+nx*r,y:a.y+ny*r},{x:b.x+nx*r*.72,y:b.y+ny*r*.72},{x:b.x+dx/len*r*.8,y:b.y+dy/len*r*.8},{x:b.x-nx*r*.72,y:b.y-ny*r*.72},{x:a.x-nx*r,y:a.y-ny*r}];
+  pathShape(p,colors.base,outline,Math.max(2,width*.13));
+  pathShape([{x:a.x+nx*r*.48,y:a.y+ny*r*.48},{x:b.x+nx*r*.35,y:b.y+ny*r*.35},{x:b.x+nx*r*.02,y:b.y+ny*r*.02},{x:a.x+nx*r*.05,y:a.y+ny*r*.05}],colors.shadow,'rgba(0,0,0,0)',0);
+  pathShape([{x:a.x-nx*r*.55,y:a.y-ny*r*.55},{x:b.x-nx*r*.45,y:b.y-ny*r*.45},{x:b.x-nx*r*.18,y:b.y-ny*r*.18},{x:a.x-nx*r*.1,y:a.y-ny*r*.1}],colors.light,'rgba(0,0,0,0)',0);
+}
+function ellipseVolume(p,rx,ry,base,outline='#392a38',angle=0){
+  if(!p)return;
+  artCtx.save();artCtx.translate(p.x,p.y);artCtx.rotate(angle);
+  artCtx.beginPath();artCtx.ellipse(0,0,Math.max(2,rx),Math.max(2,ry),0,0,Math.PI*2);
+  artCtx.fillStyle=base;artCtx.fill();artCtx.lineWidth=Math.max(2,Math.min(rx,ry)*.13);artCtx.strokeStyle=outline;artCtx.stroke();
+  artCtx.beginPath();artCtx.ellipse(-rx*.24,-ry*.12,rx*.27,ry*.66,0,0,Math.PI*2);artCtx.fillStyle='#fff8f2';artCtx.fill();
+  artCtx.beginPath();artCtx.ellipse(rx*.38,ry*.12,rx*.25,ry*.72,0,0,Math.PI*2);artCtx.fillStyle='#b9a6af';artCtx.fill();
+  artCtx.restore();
+}
+function drawCharacterArt(){
+  const c=artCtx;c.clearRect(0,0,innerWidth,innerHeight);
+  const P={};for(const key of Object.keys(boneMap))P[key]=projectedBone(key);
+  const required=['hips','head','leftArm','rightArm','leftForeArm','rightForeArm','leftUpLeg','rightUpLeg'];
+  if(required.some(k=>!P[k]))return;
+  const mid=(a,b,t=.5)=>P[a]&&P[b]?mixPoint(P[a],P[b],t):null;
+  const hips=P.hips,neck=P.neck||mid('spine','head',.72),head=P.head;
+  const chest=P.chest||P.spine||mid('hips','head',.68);
+  const shoulderL=P.leftShoulder||P.leftArm,shoulderR=P.rightShoulder||P.rightArm;
+  const elbowL=P.leftForeArm,elbowR=P.rightForeArm;
+  const handL=P.leftHand||mid('leftForeArm','leftArm',1.25),handR=P.rightHand||mid('rightForeArm','rightArm',1.25);
+  const kneeL=P.leftLeg,kneeR=P.rightLeg,ankleL=P.leftFoot,ankleR=P.rightFoot;
+  const hipL=P.leftUpLeg,hipR=P.rightUpLeg;
+  const width=Math.max(9,Math.abs((shoulderL?.x||chest.x)-(shoulderR?.x||chest.x))*.72);
+  const torsoTop=neck||chest, torsoBottom=hips;
+  const front=chest.z<=hips.z;
+  // Profundidade: membros mais afastados são pintados primeiro.
+  const arms=[{a:shoulderL,b:elbowL,c:handL,z:shoulderL?.z??0},{a:shoulderR,b:elbowR,c:handR,z:shoulderR?.z??0}].sort((a,b)=>b.z-a.z);
+  const legs=[{a:hipL,b:kneeL,c:ankleL,z:hipL?.z??0,foot:P.leftFoot},{a:hipR,b:kneeR,c:ankleR,z:hipR?.z??0,foot:P.rightFoot}].sort((a,b)=>b.z-a.z);
+  for(const leg of legs){
+    const thighW=Math.max(9,width*.36),calfW=Math.max(7,width*.25);
+    capsule(leg.a,leg.b,thighW,{base:'#eee6e6',shadow:'#b8a6b0',light:'#fff9f2'});
+    capsule(leg.b,leg.c,calfW,{base:'#eee6e6',shadow:'#b8a6b0',light:'#fff9f2'});
+    if(leg.c){ellipseVolume(leg.c,calfW*.72,calfW*.34,'#e8dfe0');}
+  }
+  // Shorts: cintura, painéis frontais e laterais verdes com sombras em planos duros.
+  const shortTop=mixPoint(hips,chest,.10),shortBottom=mixPoint(hips,chest,-.18);
+  const hipSpan=Math.max(13,width*.56);
+  pathShape([{x:hips.x-hipSpan*.72,y:shortTop.y-5},{x:hips.x+hipSpan*.72,y:shortTop.y-5},{x:hips.x+hipSpan*.83,y:shortBottom.y+10},{x:hips.x+hipSpan*.42,y:shortBottom.y+17},{x:hips.x+4,y:shortBottom.y+8},{x:hips.x-hipSpan*.45,y:shortBottom.y+17},{x:hips.x-hipSpan*.82,y:shortBottom.y+8}], '#315b32','#253c2b',Math.max(2,width*.11));
+  pathShape([{x:hips.x-hipSpan*.58,y:shortTop.y},{x:hips.x-2,y:shortTop.y+4},{x:hips.x-4,y:shortBottom.y+8},{x:hips.x-hipSpan*.45,y:shortBottom.y+13}], '#527d3e','rgba(0,0,0,0)',0);
+  pathShape([{x:hips.x+2,y:shortTop.y+4},{x:hips.x+hipSpan*.61,y:shortTop.y},{x:hips.x+hipSpan*.76,y:shortBottom.y+8},{x:hips.x+4,y:shortBottom.y+8}], '#24492b','rgba(0,0,0,0)',0);
+  // Tronco com cintura estreita e ombros largos.
+  const shoulderMid=mixPoint(shoulderL,shoulderR,.5),waist=mid('hips','chest',.24);
+  pathShape([
+    {x:shoulderL.x-width*.22,y:shoulderL.y+2},{x:shoulderMid.x-width*.47,y:shoulderMid.y-2},
+    {x:shoulderR.x+width*.22,y:shoulderR.y+2},{x:shoulderR.x+width*.27,y:chest.y+Math.abs(chest.y-hips.y)*.24},
+    {x:hips.x+width*.34,y:hips.y-5},{x:hips.x-width*.34,y:hips.y-5},
+    {x:shoulderL.x-width*.27,y:chest.y+Math.abs(chest.y-hips.y)*.24}
+  ],'#eadfdf','#3b2b38',Math.max(3,width*.13));
+  pathShape([{x:shoulderL.x-width*.10,y:shoulderL.y+8},{x:chest.x-width*.15,y:chest.y+4},{x:waist.x-width*.08,y:waist.y},{x:hips.x-width*.05,y:hips.y-7}], '#fff8f1','rgba(0,0,0,0)',0);
+  pathShape([{x:shoulderR.x+width*.12,y:shoulderR.y+9},{x:chest.x+width*.22,y:chest.y+5},{x:waist.x+width*.22,y:waist.y},{x:hips.x+width*.20,y:hips.y-7}], '#b5a2ac','rgba(0,0,0,0)',0);
+  // Braços e mãos em camadas conforme profundidade projetada.
+  for(const arm of arms){
+    const armW=Math.max(8,width*.31),foreW=Math.max(7,width*.25);
+    capsule(arm.a,arm.b,armW,{base:'#f0e8e7',shadow:'#b9a5ae',light:'#fff9f2'});
+    capsule(arm.b,arm.c,foreW,{base:'#eee5e5',shadow:'#b6a2ac',light:'#fff9f2'});
+    if(arm.c)ellipseVolume(arm.c,foreW*.72,foreW*.85,'#eee5e5');
+  }
+  // Pescoço e cabeça, com orelhas élficas, olhos e cabelo comprido.
+  const headScale=Math.max(10,width*.33),headTop={x:head.x,y:head.y-headScale*1.65};
+  if(neck)capsule(neck,head,headScale*.55,{base:'#eee4e4',shadow:'#b6a3ad',light:'#fff9f3'});
+  const side=Math.max(1,Math.sign((shoulderR?.x||head.x+1)-(shoulderL?.x||head.x-1)));
+  pathShape([{x:head.x-side*headScale*.52,y:head.y-headScale*.25},{x:head.x+side*headScale*1.05,y:head.y-headScale*.18},{x:head.x+side*headScale*.58,y:head.y+headScale*.02}], '#e8b9ae','#4a3036',2);
+  pathShape([{x:head.x+side*headScale*.52,y:head.y-headScale*.25},{x:head.x+side*headScale*.88,y:head.y-headScale*.20},{x:head.x+side*headScale*.58,y:head.y-headScale*.02}], '#f5d4c8','rgba(0,0,0,0)',0);
+  ellipseVolume(head,headScale*.66,headScale*.95,'#f0e6e4','#3a2b39');
+  // Face planes and eyes; slight camera-relative offset preserves readable features around the orbit.
+  pathShape([{x:head.x-headScale*.28,y:head.y-headScale*.02},{x:head.x+headScale*.25,y:head.y-headScale*.02},{x:head.x+headScale*.18,y:head.y+headScale*.55},{x:head.x,y:head.y+headScale*.68},{x:head.x-headScale*.18,y:head.y+headScale*.48}], '#e4c9c7','rgba(0,0,0,0)',0);
+  c.fillStyle='#4b3440';c.beginPath();c.ellipse(head.x+side*headScale*.20,head.y-headScale*.05,headScale*.13,headScale*.07,0,0,Math.PI*2);c.fill();
+  c.fillStyle='#fff2e7';c.beginPath();c.ellipse(head.x+side*headScale*.22,head.y-headScale*.06,headScale*.035,headScale*.035,0,0,Math.PI*2);c.fill();
+  c.strokeStyle='#8c5558';c.lineWidth=Math.max(1.4,headScale*.055);c.beginPath();c.moveTo(head.x+side*headScale*.12,head.y+headScale*.38);c.lineTo(head.x+side*headScale*.32,head.y+headScale*.39);c.stroke();
+  // Long silver hair: rear mass, two front locks, hard highlight bands.
+  pathShape([{x:head.x-headScale*.55,y:head.y-headScale*.45},{x:head.x-headScale*.8,y:head.y+headScale*.7},{x:head.x-headScale*.55,y:head.y+headScale*2.5},{x:head.x-headScale*.1,y:head.y+headScale*1.7},{x:head.x+headScale*.45,y:head.y+headScale*.8},{x:head.x+headScale*.52,y:head.y-headScale*.35}], '#c8cbd4','#3b2d3b',Math.max(2,headScale*.13));
+  pathShape([{x:head.x-headScale*.5,y:head.y-headScale*.45},{x:head.x-headScale*.15,y:head.y-headScale*.78},{x:head.x+headScale*.48,y:head.y-headScale*.40},{x:head.x+headScale*.32,y:head.y+headScale*.05},{x:head.x-headScale*.18,y:head.y+headScale*.08}], '#f5f1ec','#3b2d3b',Math.max(2,headScale*.11));
+  pathShape([{x:head.x-headScale*.48,y:head.y-headScale*.25},{x:head.x-headScale*.18,y:head.y-headScale*.53},{x:head.x+headScale*.25,y:head.y-headScale*.28}], '#fffaf3','rgba(0,0,0,0)',0);
+  pathShape([{x:head.x+side*headScale*.38,y:head.y-headScale*.30},{x:head.x+side*headScale*.55,y:head.y+headScale*.95},{x:head.x+side*headScale*.34,y:head.y+headScale*1.45},{x:head.x+side*headScale*.16,y:head.y+headScale*.75}], '#d8d9df','#51404a',Math.max(2,headScale*.10));
+}
+
 function resize(){
+  const dpr=Math.min(devicePixelRatio||1,2);
+  artCanvas.width=Math.round(innerWidth*dpr);artCanvas.height=Math.round(innerHeight*dpr);
+  artCanvas.style.width=innerWidth+'px';artCanvas.style.height=innerHeight+'px';
+  artCtx.setTransform(dpr,0,0,dpr,0,0);
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
@@ -260,6 +417,7 @@ function frame(){
 
   updateCamera();
   renderer.render(scene,camera);
+  if(artMode&&boneMap.hips)drawCharacterArt();
 }
 updateCamera();
 loadCharacter();
